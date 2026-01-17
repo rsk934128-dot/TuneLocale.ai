@@ -1,5 +1,4 @@
 import { Header } from "@/components/app/Header";
-import { PlayCircle } from "lucide-react";
 
 export default function DemoPage() {
   return (
@@ -16,14 +15,14 @@ export default function DemoPage() {
         </div>
         
         <div className="aspect-video max-w-4xl mx-auto rounded-lg border bg-card shadow-lg overflow-hidden">
-          {/* Placeholder for YouTube/Vimeo embed */}
-          <div className="w-full h-full flex items-center justify-center bg-secondary">
-             <div className="text-center text-muted-foreground">
-                <PlayCircle className="mx-auto h-16 w-16" />
-                <p className="mt-4 font-semibold">Demo Video Coming Soon</p>
-                <p className="text-sm">We are preparing a high-quality video walkthrough of our platform.</p>
-             </div>
-          </div>
+          <iframe
+            className="w-full h-full"
+            src="https://www.youtube.com/embed/lcTcEalQ4Yg"
+            title="YouTube video player"
+            frameBorder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          ></iframe>
         </div>
 
         <div className="max-w-4xl mx-auto mt-12">
