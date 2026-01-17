@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the TuneLocale.ai platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "plan": {
+          "type": "string",
+          "description": "The user's subscription plan (e.g., free, starter, creator, studio)."
+        },
+        "credits": {
+          "type": "number",
+          "description": "Number of credits available to the user for song localization."
+        },
+        "referralCode": {
+          "type": "string",
+          "description": "Unique referral code assigned to the user."
+        },
+        "referredBy": {
+          "type": "string",
+          "description": "Reference to the User who referred this user. (Relationship: User 1:N User)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "plan",
+        "credits",
+        "referralCode"
+      ]
+    },
+    "Usage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Usage",
+      "type": "object",
+      "description": "Represents a record of a user's usage of the TuneLocale.ai platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the usage record."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who performed this action. (Relationship: User 1:N Usage)"
+        },
+        "minutesUsed": {
+          "type": "number",
+          "description": "Number of minutes used for song localization."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the usage occurred.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "minutesUsed",
+        "createdAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles, including email, plan, credits, referral code, and the ID of the user who referred them. This structure supports path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/usage/{usageId}",
+        "definition": {
+          "entityName": "Usage",
+          "schema": {
+            "$ref": "#/backend/entities/Usage"
+          },
+          "description": "Stores usage records, documenting each time a user spends credits on song processing. Includes the user's ID, minutes used, and a timestamp. This structure supports path-based ownership.",
+          "params": [
+            {
+              "name": "usageId",
+              "description": "The unique identifier for the usage record."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support a referral and credits system for TuneLocale.ai. It segregates user data and usage records into separate collections.  Authorization independence is achieved through path-based ownership for user data and usage records.  Since there are no collaborative documents, a membership map is not needed.\n\n*   `/users/{userId}`: This collection stores user profiles, including their email, plan, credits, referral code, and the ID of the user who referred them (`referredBy`). This structure supports path-based ownership, making security rules simple and efficient.\n*   `/usage/{usageId}`: This collection stores usage records, documenting each time a user spends credits on song processing. Each document includes the user's ID, minutes used, and a timestamp.\n\nThis structure supports the required QAPs by:\n\n*   **Secure `list` operations:** Security rules can easily filter based on the `userId` in the `usage` collection, ensuring users can only see their own usage records.\n*   **Authorization Independence:**  No `get()` calls are needed in security rules because the necessary information for authorization (the user ID) is present in the document path or the document itself."
+  }
+}
