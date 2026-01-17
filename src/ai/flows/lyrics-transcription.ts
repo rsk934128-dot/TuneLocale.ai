@@ -22,6 +22,7 @@ export type TranscribeLyricsInput = z.infer<typeof TranscribeLyricsInputSchema>;
 
 const TranscribeLyricsOutputSchema = z.object({
   transcription: z.string().describe('The transcribed lyrics of the song.'),
+  detectedLanguage: z.string().describe('The detected language of the lyrics as a two-letter ISO 639-1 code (e.g., "en", "es", "hi").'),
 });
 export type TranscribeLyricsOutput = z.infer<typeof TranscribeLyricsOutputSchema>;
 
@@ -33,7 +34,13 @@ const transcribeLyricsPrompt = ai.definePrompt({
   name: 'transcribeLyricsPrompt',
   input: {schema: TranscribeLyricsInputSchema},
   output: {schema: TranscribeLyricsOutputSchema},
-  prompt: `You are an AI that transcribes the lyrics of a song from an audio file.\n\nTranscribe the lyrics from the following audio file:\n\n{{media url=audioDataUri}}`,
+  prompt: `You are an AI that transcribes the lyrics of a song from an audio file and detects the language.
+
+Analyze the following audio file. Transcribe the lyrics and identify the language of the lyrics.
+
+Provide the language as a two-letter ISO 639-1 code.
+
+{{media url=audioDataUri}}`,
 });
 
 const transcribeLyricsFlow = ai.defineFlow(

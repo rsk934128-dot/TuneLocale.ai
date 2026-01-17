@@ -50,13 +50,13 @@ export async function localizeSong(prevState: State | undefined, formData: FormD
 
     // 2. Lyrics Transcription
     await wait(2500);
-    const { transcription } = await transcribeLyrics({ audioDataUri: vocalDataUri || audioDataUri });
+    const { transcription, detectedLanguage } = await transcribeLyrics({ audioDataUri: vocalDataUri || audioDataUri });
 
     // 3. Lyrics Translation
     await wait(1500);
     const { translatedLyrics } = await translateLyrics({
       lyrics: transcription,
-      sourceLanguage: sourceLanguage === 'auto' ? 'detected language' : sourceLanguage,
+      sourceLanguage: sourceLanguage === 'auto' ? detectedLanguage : sourceLanguage,
       targetLanguage: targetLanguage,
     });
 
