@@ -70,9 +70,9 @@ export default function Home() {
                             <Link href="/app" className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 text-center">
                                 Start Free Trial
                             </Link>
-                            <button className="rounded-full border border-border px-6 py-3 text-sm font-semibold hover:bg-accent hover:text-accent-foreground">
+                            <Link href="/demo" className="rounded-full border border-border px-6 py-3 text-sm font-semibold hover:bg-accent hover:text-accent-foreground text-center">
                                 Watch Demo
-                            </button>
+                            </Link>
                         </div>
 
                         <div className="mt-6 flex flex-wrap gap-3 text-sm text-muted-foreground">
