@@ -46,6 +46,7 @@ export function LocalizationForm() {
   const [editedLyrics, setEditedLyrics] = useState('');
   const [finalResult, setFinalResult] = useState<SynthesisState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
 
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -88,6 +89,7 @@ export function LocalizationForm() {
       return;
     }
     
+    setJobId(Math.random().toString(36).substring(2, 9));
     setStage('processing');
     setError(null);
     const cleanupProgress = runProgress(translationSteps);
@@ -143,6 +145,7 @@ export function LocalizationForm() {
     setError(null);
     setIsProcessing(false);
     setProgress(0);
+    setJobId(null);
     formRef.current?.reset();
     setSourceLang('auto');
     setTargetLang('hi');
@@ -213,7 +216,7 @@ export function LocalizationForm() {
       return (
       <Card>
         <CardHeader>
-          <CardTitle>Your masterpiece is in the making...</CardTitle>
+          <CardTitle>Processing Job #{jobId}</CardTitle>
           <CardDescription>Our AI is working its magic. This may take a few moments.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -231,7 +234,7 @@ export function LocalizationForm() {
               return (
                 <div key={step.id} className="flex flex-col items-center gap-2">
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center ${isDone ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-                    {isDone ? <CheckCircle className="h-5 w-5" /> : (isActive ? <Hourglass className="h-5 w-5 animate-spin"/> : <Icon className="h-5 w-5" />) }
+                    {isDone ? <CheckCircle className="h-5 w-5" /> : (isActive ? <Hourglass className="h-5 w-f animate-spin"/> : <Icon className="h-5 w-5" />) }
                   </div>
                   <p className={`text-xs ${isDone || isActive ? 'font-semibold' : 'text-muted-foreground'}`}>{step.text}</p>
                 </div>
