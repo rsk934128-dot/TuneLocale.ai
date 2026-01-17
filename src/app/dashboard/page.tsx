@@ -7,12 +7,14 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Header } from "@/components/app/Header";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 
 
 interface UserData {
     email: string;
     credits: number;
     referralCode: string;
+    plan: string;
 }
 
 interface UsageData {
@@ -67,7 +69,13 @@ export default function DashboardPage() {
                 <div className="container mx-auto px-4 py-8 md:py-12">
                     <div className="space-y-4">
                         <Skeleton className="h-8 w-1/4" />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <Card>
+                                <CardHeader>
+                                    <Skeleton className="h-5 w-1/3" />
+                                    <Skeleton className="h-10 w-1/2 mt-2" />
+                                </CardHeader>
+                            </Card>
                             <Card>
                                 <CardHeader>
                                     <Skeleton className="h-5 w-1/3" />
@@ -105,7 +113,13 @@ export default function DashboardPage() {
             <Header />
             <div className="container mx-auto px-4 py-8 md:py-12">
                 <h1 className="text-3xl font-bold mb-6">Dashboard</h1>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-sm font-medium text-muted-foreground">Current Plan</CardTitle>
+                            <CardDescription className="text-4xl font-bold capitalize">{userData?.plan || 'free'}</CardDescription>
+                        </CardHeader>
+                    </Card>
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-sm font-medium text-muted-foreground">Credits Balance</CardTitle>

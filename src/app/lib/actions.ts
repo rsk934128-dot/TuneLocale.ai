@@ -5,7 +5,7 @@ import { separateStems } from '@/ai/flows/stem-separation';
 import { transcribeLyrics } from '@/ai/flows/lyrics-transcription';
 import { translateLyrics } from '@/ai/flows/lyrics-translation';
 import { aiSingingVoiceSynthesis } from '@/ai/flows/ai-singing-voice-synthesis';
-import { Firestore, doc, getDoc, updateDoc, increment, collection, addDoc, serverTimestamp, query, where, limit, getDocs } from 'firebase/firestore';
+import { Firestore, doc, getDoc, updateDoc, increment, collection, addDoc, serverTimestamp, query, where, limit, getDocs, setDoc } from 'firebase/firestore';
 
 const translationFormSchema = z.object({
   sourceLanguage: z.string(),
@@ -29,6 +29,12 @@ export type SynthesisState = {
     message: string;
     audioUrl?: string;
 }
+
+export type UpgradeState = {
+  success: boolean;
+  message: string;
+};
+
 
 export async function generateTranslation(formData: FormData): Promise<TranslationState> {
   const validatedFields = translationFormSchema.safeParse({
@@ -136,7 +142,7 @@ export async function createNewUser(db: Firestore, uid: string, email: string, r
   }
 
   const newReferralCode = generateReferralCode();
-  let credits = 10; // Default credits
+  let credits = 10; // Default credits for Free plan
   let referredBy = null;
 
   if (referralCode) {
@@ -166,4 +172,37 @@ export async function createNewUser(db: Firestore, uid: string, email: string, r
     referredBy,
     createdAt: serverTimestamp(),
   });
+}
+
+
+export async function upgradePlan(planName: string, userId: string, db: Firestore): Promise<UpgradeState> {
+  // For simulation, we're not processing payments.
+  // In a real app, this would be triggered by a Stripe webhook after successful payment.
+
+  const planDetails: { [key: string]: { credits: number } } = {
+    'free': { credits: 10 },
+    'starter': { credits: 100 },
+    'pro': { credits: 500 }
+  };
+
+  const selectedPlan = planName.toLowerCase();
+  const newPlan = planDetails[selectedPlan];
+
+  if (!newPlan) {
+    return { success: false, message: 'Invalid plan selected.' };
+  }
+
+  try {
+    const userRef = doc(db, "users", userId);
+    await updateDoc(userRef, {
+      plan: selectedPlan,
+      credits: newPlan.credits // This resets credits to the plan's amount.
+    });
+    
+    return { success: true, message: `Successfully upgraded to ${planName} plan!` };
+
+  } catch (error) {
+    console.error('Error upgrading plan:', error);
+    return { success: false, message: 'An unexpected error occurred during the upgrade. Please try again.' };
+  }
 }

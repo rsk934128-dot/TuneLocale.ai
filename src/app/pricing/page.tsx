@@ -1,9 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { Header } from "@/components/app/Header";
+import { Button } from "@/components/ui/button";
+import { useUser, useFirebase } from "@/firebase";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
+import { upgradePlan } from "@/app/lib/actions";
 
 const plans = [
   {
@@ -17,8 +22,8 @@ const plans = [
       "Editable lyrics preview",
       "Watermarked output",
     ],
-    cta: "Start for Free",
-    href: "/signup",
+    cta: "Your Current Plan",
+    href: "/app",
     primary: false,
   },
   {
@@ -33,7 +38,7 @@ const plans = [
       "No watermark",
       "Priority processing",
     ],
-    cta: "Get Started",
+    cta: "Upgrade to Starter",
     href: "/signup",
     primary: true,
   },
@@ -49,18 +54,51 @@ const plans = [
       "Faster processing",
       "Email support",
     ],
-    cta: "Go Pro",
+    cta: "Upgrade to Pro",
     href: "/signup",
     primary: false,
   },
 ];
 
 export default function PricingPage() {
-  const [year, setYear] = useState(new Date().getFullYear());
+  const { user, isUserLoading } = useUser();
+  const { firestore } = useFirebase();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState<string | null>(null);
 
-  useEffect(() => {
-    setYear(new Date().getFullYear());
-  }, []);
+  const handlePlanSelect = async (planName: string) => {
+    if (!user || !firestore) {
+      router.push('/signup');
+      return;
+    }
+    
+    // In a real app, you would redirect to a Stripe checkout here.
+    // For this simulation, we'll directly call the upgrade action.
+    if (planName.toLowerCase() === 'free') {
+        router.push('/app');
+        return;
+    }
+
+    setIsLoading(planName);
+
+    const result = await upgradePlan(planName, user.uid, firestore);
+    setIsLoading(null);
+
+    if (result.success) {
+      toast({
+        title: "Upgrade Successful!",
+        description: result.message,
+      });
+      router.push('/dashboard');
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Upgrade Failed",
+        description: result.message,
+      });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -79,7 +117,7 @@ export default function PricingPage() {
             <div key={plan.name} className={`rounded-2xl p-8 shadow-sm flex flex-col ${plan.primary ? 'bg-card border-2 border-primary' : 'bg-card border'}`}>
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold">{plan.name}</h3>
-                {plan.name === 'Starter' && (
+                {plan.primary && (
                   <div className={`rounded-full px-3 py-1 text-xs font-medium bg-primary/20 text-primary`}>
                     Most Popular
                   </div>
@@ -102,9 +140,13 @@ export default function PricingPage() {
                 ))}
               </ul>
 
-              <Link href={plan.href} className={`mt-8 block w-full rounded-full py-3 text-sm font-semibold text-center transition-colors ${plan.primary ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}>
-                  {plan.cta}
-              </Link>
+              <Button 
+                onClick={() => handlePlanSelect(plan.name)} 
+                disabled={isUserLoading || isLoading === plan.name}
+                className={`mt-8 w-full rounded-full py-3 text-sm font-semibold transition-colors ${plan.primary ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-accent text-accent-foreground hover:bg-accent/90'}`}
+              >
+                  {isLoading === plan.name ? 'Processing...' : plan.cta}
+              </Button>
             </div>
           ))}
         </section>
@@ -134,7 +176,7 @@ export default function PricingPage() {
         </section>
 
         <footer className="py-10 text-center text-muted-foreground">
-          © {year} TuneLocale.ai — Built for creators.
+          © {new Date().getFullYear()} TuneLocale.ai — Built for creators.
         </footer>
       </main>
     </div>
