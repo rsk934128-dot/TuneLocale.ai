@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useState, useEffect, useRef, useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { localizeSong } from "@/app/lib/actions";
 import { languages, targetLanguages } from "@/app/lib/languages";
 
@@ -45,7 +45,7 @@ function SubmitButton() {
 }
 
 export function LocalizationForm() {
-  const [formState, formAction] = useFormState(localizeSong, initialState);
+  const [formState, formAction] = useActionState(localizeSong, initialState);
   const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [sourceLang, setSourceLang] = useState('auto');
