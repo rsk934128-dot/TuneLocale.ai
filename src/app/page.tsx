@@ -53,15 +53,18 @@ export default function Home() {
         <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 text-foreground">
             <header className="mx-auto max-w-6xl px-6 py-8">
                 <div className="flex items-center justify-between">
-                    <div className="text-2xl font-bold tracking-tight">TuneLocale.ai</div>
-                    <div className="flex gap-3">
-                        <Link href="/app" className="rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
-                            Login
+                    <Link href="/" className="text-2xl font-bold tracking-tight">TuneLocale.ai</Link>
+                    <nav className="flex items-center gap-6">
+                        <Link href="/pricing" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                          Pricing
+                        </Link>
+                        <Link href="/app" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                          Login
                         </Link>
                         <Link href="/app" className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                            Get Early Access
+                          Get Early Access
                         </Link>
-                    </div>
+                    </nav>
                 </div>
             </header>
 
