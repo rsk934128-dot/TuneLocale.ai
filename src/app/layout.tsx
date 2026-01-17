@@ -1,7 +1,6 @@
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
-import { Header } from '@/components/app/Header';
 import { ApiKeyProvider } from '@/context/ApiKeyContext';
 
 export const metadata: Metadata = {
@@ -23,12 +22,7 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <ApiKeyProvider>
-          <div className="relative flex min-h-screen flex-col">
-            <Header />
-            <main className="flex-1">
-              {children}
-            </main>
-          </div>
+          {children}
           <Toaster />
         </ApiKeyProvider>
       </body>
