@@ -18,15 +18,14 @@ import { useApiKey } from "@/context/ApiKeyContext";
 type Stage = 'form' | 'processing' | 'preview' | 'finalizing' | 'complete';
 
 const translationSteps = [
-  { id: 'separation', text: 'Stem Separation', duration: 2500 },
-  { id: 'transcription', text: 'Lyrics Transcription', duration: 2500 },
-  { id: 'translation', text: 'Lyrics Translation', duration: 1500 },
+  { id: 'separation', text: 'Stem Separation', duration: 2500, icon: Bot },
+  { id: 'transcription', text: 'Lyrics Transcription', duration: 2500, icon: Mic },
+  { id: 'translation', text: 'Lyrics Translation', duration: 1500, icon: Languages },
 ];
 const synthesisSteps = [
-    { id: 'synthesis', text: 'AI Singing Voice Synthesis', duration: 3500 },
+    { id: 'synthesis', text: 'AI Singing Voice Synthesis', duration: 3500, icon: Sparkles },
 ];
 const allSteps = [...translationSteps, ...synthesisSteps];
-const totalDuration = allSteps.reduce((acc, step) => acc + step.duration, 0);
 
 
 export function LocalizationForm() {
