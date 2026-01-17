@@ -12,8 +12,8 @@ import {z} from 'genkit';
 
 const TranslateLyricsInputSchema = z.object({
   lyrics: z.string().describe('The lyrics of the song to translate.'),
-  sourceLanguage: z.string().describe('The original language of the lyrics.'),
-  targetLanguage: z.string().describe('The language to translate the lyrics to.'),
+  sourceLanguage: z.string().describe('The original language of the lyrics (e.g., "en", "es").'),
+  targetLanguage: z.string().describe('The language to translate the lyrics to (e.g., "hi", "bn").'),
 });
 export type TranslateLyricsInput = z.infer<typeof TranslateLyricsInputSchema>;
 
@@ -30,12 +30,13 @@ const prompt = ai.definePrompt({
   name: 'translateLyricsPrompt',
   input: {schema: TranslateLyricsInputSchema},
   output: {schema: TranslateLyricsOutputSchema},
-  prompt: `You are a skilled translator specializing in song lyrics, able to translate while maintaining rhyme and rhythm.
+  prompt: `You are an expert translator specializing in song lyrics. Your task is to translate the following lyrics from {{sourceLanguage}} to {{targetLanguage}}.
 
-Translate the following lyrics from {{sourceLanguage}} to {{targetLanguage}}, ensuring the translated lyrics are singable and maintain the original song's feeling and structure as much as possible:
+**Crucially, you must preserve the original line breaks and structure.** Translate each line individually.
+Your translation should also maintain the original song's feeling, rhyme, and rhythm as much as possible to ensure it is singable.
 
-Lyrics:
-{{lyrics}}`,
+Original Lyrics:
+{{{lyrics}}}`,
 });
 
 const translateLyricsFlow = ai.defineFlow(

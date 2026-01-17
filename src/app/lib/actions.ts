@@ -6,77 +6,102 @@ import { transcribeLyrics } from '@/ai/flows/lyrics-transcription';
 import { translateLyrics } from '@/ai/flows/lyrics-translation';
 import { aiSingingVoiceSynthesis } from '@/ai/flows/ai-singing-voice-synthesis';
 
-const formSchema = z.object({
+const translationFormSchema = z.object({
   sourceLanguage: z.string(),
   targetLanguage: z.string(),
-  aiSinger: z.string(),
   file: z.instanceof(File),
 });
 
-type State = {
+export type TranslationState = {
   success: boolean;
   message: string;
-  audioUrl?: string;
+  translatedLyrics?: string;
+  instrumentalDataUri?: string;
+  sourceLanguage?: string;
+  targetLanguage?: string;
+  aiSinger?: string;
+  originalFileName?: string;
 };
 
-// Helper to simulate processing delays
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+export type SynthesisState = {
+    success: boolean;
+    message: string;
+    audioUrl?: string;
+}
 
-export async function localizeSong(prevState: State | undefined, formData: FormData): Promise<State> {
-  const validatedFields = formSchema.safeParse({
+export async function generateTranslation(formData: FormData): Promise<TranslationState> {
+  const validatedFields = translationFormSchema.safeParse({
     sourceLanguage: formData.get('sourceLanguage'),
     targetLanguage: formData.get('targetLanguage'),
-    aiSinger: formData.get('aiSinger'),
     file: formData.get('file'),
   });
 
-  if (!validatedFields.success) {
-    return { success: false, message: 'Invalid form data.' };
+  if (!validatedFields.success || validatedFields.data.file.size === 0) {
+    return { success: false, message: 'Invalid form data. Please provide a file.' };
   }
 
-  const { file, sourceLanguage, targetLanguage, aiSinger } = validatedFields.data;
+  const { file, sourceLanguage, targetLanguage } = validatedFields.data;
+  const aiSinger = formData.get('aiSinger') as string;
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
     const audioDataUri = `data:${file.type};base64,${buffer.toString('base64')}`;
-
-    // The provided AI flows are stubs and don't pass data between each other.
-    // We will call them sequentially to simulate the full pipeline.
     
     // 1. Stem Separation
-    await wait(2500);
-    // In a real app, you'd use the output. For this mock, we just use the original URI.
     const { vocalDataUri, instrumentalDataUri } = await separateStems({ audioDataUri });
 
     // 2. Lyrics Transcription
-    await wait(2500);
     const { transcription, detectedLanguage } = await transcribeLyrics({ audioDataUri: vocalDataUri || audioDataUri });
 
     // 3. Lyrics Translation
-    await wait(1500);
+    const finalSourceLang = sourceLanguage === 'auto' ? detectedLanguage : sourceLanguage;
     const { translatedLyrics } = await translateLyrics({
       lyrics: transcription,
-      sourceLanguage: sourceLanguage === 'auto' ? detectedLanguage : sourceLanguage,
+      sourceLanguage: finalSourceLang,
       targetLanguage: targetLanguage,
     });
-
-    // 4. AI Singing Voice Synthesis
-    await wait(3500);
-    const { localizedVocalDataUri } = await aiSingingVoiceSynthesis({
-      musicDataUri: instrumentalDataUri || audioDataUri,
-      translatedLyrics: translatedLyrics,
-      aiSingerStyle: aiSinger,
-    });
     
-    // In a real app, a final mixing step would occur.
-    // The placeholder flow returns a non-functional data URI.
-    // We will return a URL to a real placeholder MP3 for the audio player to work.
-    const finalAudioUrl = "https://storage.googleapis.com/stord-next-assets/tunelocale-placeholder.mp3";
-    
-    return { success: true, message: 'Song localized successfully!', audioUrl: finalAudioUrl };
+    return { 
+        success: true, 
+        message: 'Translation complete. Review the lyrics below.',
+        translatedLyrics,
+        instrumentalDataUri: instrumentalDataUri || audioDataUri, // fallback for stub
+        sourceLanguage: finalSourceLang,
+        targetLanguage,
+        aiSinger,
+        originalFileName: file.name,
+    };
 
   } catch (error) {
-    console.error('Error during song localization:', error);
-    return { success: false, message: 'An unexpected error occurred. Please try again.' };
+    console.error('Error during translation generation:', error);
+    return { success: false, message: 'An unexpected error occurred during translation. Please try again.' };
   }
+}
+
+
+export async function generateSynthesizedSong(
+    editedLyrics: string,
+    instrumentalDataUri: string,
+    aiSinger: string,
+): Promise<SynthesisState> {
+
+    try {
+        // 4. AI Singing Voice Synthesis
+        const { localizedVocalDataUri } = await aiSingingVoiceSynthesis({
+          musicDataUri: instrumentalDataUri,
+          translatedLyrics: editedLyrics,
+          aiSingerStyle: aiSinger,
+        });
+        
+        // In a real app, a final mixing step would occur.
+        // The placeholder flow returns a non-functional data URI.
+        // We will return a URL to a real placeholder MP3 for the audio player to work.
+        const finalAudioUrl = "https://storage.googleapis.com/stord-next-assets/tunelocale-placeholder.mp3";
+        
+        return { success: true, message: 'Song localized successfully!', audioUrl: finalAudioUrl };
+
+    } catch (error) {
+        console.error('Error during song synthesis:', error);
+        return { success: false, message: 'An unexpected error occurred during synthesis. Please try again.' };
+    }
 }

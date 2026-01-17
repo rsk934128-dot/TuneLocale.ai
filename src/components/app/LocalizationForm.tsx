@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef, useActionState } from "react";
-import { useFormStatus } from "react-dom";
-import { localizeSong } from "@/app/lib/actions";
+import { useState, useEffect, useRef } from "react";
+import { generateTranslation, generateSynthesizedSong, TranslationState, SynthesisState } from "@/app/lib/actions";
 import { languages, targetLanguages } from "@/app/lib/languages";
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
@@ -11,70 +10,59 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileMusic, X, Mic, Bot, Languages, Sparkles, Download, PartyPopper, AlertTriangle, CheckCircle, Hourglass, KeyRound } from "lucide-react";
+import { UploadCloud, FileMusic, X, Mic, Bot, Languages, Sparkles, Download, PartyPopper, AlertTriangle, CheckCircle, Hourglass, KeyRound, Edit } from "lucide-react";
 import { useApiKey } from "@/context/ApiKeyContext";
 
-const initialState = {
-  success: false,
-  message: "",
-};
+type Stage = 'form' | 'processing' | 'preview' | 'finalizing' | 'complete';
 
-const processingSteps = [
-  { id: 'separation', text: 'Stem Separation (Music/Vocal)', icon: Mic, duration: 2500 },
-  { id: 'transcription', text: 'Lyrics Transcription', icon: Bot, duration: 2500 },
-  { id: 'translation', text: 'Lyrics Translation', icon: Languages, duration: 1500 },
-  { id: 'synthesis', text: 'AI Singing Voice Synthesis', icon: Sparkles, duration: 3500 },
+const translationSteps = [
+  { id: 'separation', text: 'Stem Separation', duration: 2500 },
+  { id: 'transcription', text: 'Lyrics Transcription', duration: 2500 },
+  { id: 'translation', text: 'Lyrics Translation', duration: 1500 },
 ];
+const synthesisSteps = [
+    { id: 'synthesis', text: 'AI Singing Voice Synthesis', duration: 3500 },
+];
+const allSteps = [...translationSteps, ...synthesisSteps];
+const totalDuration = allSteps.reduce((acc, step) => acc + step.duration, 0);
 
-const totalDuration = processingSteps.reduce((acc, step) => acc + step.duration, 0);
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
-      {pending ? (
-        <>
-          <Hourglass className="mr-2 h-4 w-4 animate-spin" />
-          Localizing...
-        </>
-      ) : (
-        "Localize Song"
-      )}
-    </Button>
-  );
-}
 
 export function LocalizationForm() {
-  const [formState, formAction] = useActionState(localizeSong, initialState);
   const { toast } = useToast();
+  const { apiKey, openModal } = useApiKey();
+
+  const [stage, setStage] = useState<Stage>('form');
   const [file, setFile] = useState<File | null>(null);
   const [sourceLang, setSourceLang] = useState('auto');
   const [targetLang, setTargetLang] = useState('hi');
   const [aiSinger, setAiSinger] = useState('neutral');
+
   const [progress, setProgress] = useState(0);
   const [currentStepText, setCurrentStepText] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const { pending } = useFormStatus();
-  const { apiKey, openModal } = useApiKey();
+  
+  const [translationResult, setTranslationResult] = useState<TranslationState | null>(null);
+  const [editedLyrics, setEditedLyrics] = useState('');
+  const [finalResult, setFinalResult] = useState<SynthesisState | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const formRef = useRef<HTMLFormElement>(null);
 
-  useEffect(() => {
-    if (pending) {
+  const runProgress = (steps: {id: string; text: string; duration: number}[]) => {
       setIsProcessing(true);
-      let cumulativeTime = 0;
+      const subTotalDuration = steps.reduce((acc, step) => acc + step.duration, 0);
       let progressInterval: NodeJS.Timeout;
-
       const startTime = Date.now();
       
       progressInterval = setInterval(() => {
         const elapsedTime = Date.now() - startTime;
-        const currentProgress = Math.min((elapsedTime / totalDuration) * 100, 100);
+        const currentProgress = Math.min((elapsedTime / subTotalDuration) * 100, 100);
         setProgress(currentProgress);
 
         let stepTime = 0;
-        for (const step of processingSteps) {
+        for (const step of steps) {
             stepTime += step.duration;
             if (elapsedTime < stepTime) {
                 setCurrentStepText(step.text);
@@ -82,106 +70,98 @@ export function LocalizationForm() {
             }
         }
 
-        if (elapsedTime >= totalDuration) {
+        if (elapsedTime >= subTotalDuration) {
           clearInterval(progressInterval);
         }
       }, 100);
 
       return () => clearInterval(progressInterval);
-    }
-  }, [pending]);
+  }
 
-  useEffect(() => {
-    if (!formState.message) return;
-    if (formState.success) {
-      // Success toast is handled by displaying result
-    } else {
-      toast({
-        variant: "destructive",
-        title: "Oh no! Something went wrong.",
-        description: formState.message,
-      });
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!file) {
+        toast({ variant: "destructive", title: "No file selected", description: "Please upload an audio file." });
+        return;
     }
+    if (!apiKey) {
+      openModal();
+      return;
+    }
+    
+    setStage('processing');
+    setError(null);
+    const cleanupProgress = runProgress(translationSteps);
+
+    const formData = new FormData(event.currentTarget);
+    const result = await generateTranslation(formData);
+
+    cleanupProgress();
     setIsProcessing(false);
     setProgress(0);
-  }, [formState, toast]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+    if (result.success) {
+      setTranslationResult(result);
+      setEditedLyrics(result.translatedLyrics || '');
+      setStage('preview');
+    } else {
+      setError(result.message);
+      setStage('form');
+    }
+  };
+
+  const handleSynthesize = async () => {
+    if (!translationResult) return;
+
+    setStage('finalizing');
+    setError(null);
+    const cleanupProgress = runProgress(synthesisSteps);
+
+    const result = await generateSynthesizedSong(
+      editedLyrics,
+      translationResult.instrumentalDataUri!,
+      translationResult.aiSinger!
+    );
+
+    cleanupProgress();
+    setIsProcessing(false);
+    setProgress(0);
+
+    if (result.success) {
+      setFinalResult(result);
+      setStage('complete');
+    } else {
+      setError(result.message);
+      setStage('preview'); // Go back to preview on error
     }
   };
 
   const handleReset = () => {
+    setStage('form');
     setFile(null);
-    formState.audioUrl = undefined;
-    formState.message = "";
+    setTranslationResult(null);
+    setFinalResult(null);
+    setError(null);
     setIsProcessing(false);
     setProgress(0);
     formRef.current?.reset();
+    setSourceLang('auto');
+    setTargetLang('hi');
+    setAiSinger('neutral');
   };
 
-  if (formState.success && formState.audioUrl) {
-    return (
-      <Card className="w-full">
-        <CardHeader className="items-center text-center">
-          <PartyPopper className="w-12 h-12 text-primary" />
-          <CardTitle className="text-2xl">Localization Complete!</CardTitle>
-          <CardDescription>Your song is ready in the new language.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center gap-4">
-          <audio controls src={formState.audioUrl} className="w-full">
-            Your browser does not support the audio element.
-          </audio>
-          <div className="flex flex-col sm:flex-row gap-4 w-full">
-            <a href={formState.audioUrl} download={`localized_${file?.name || 'song.mp3'}`} className="w-full">
-              <Button className="w-full">
-                <Download className="mr-2 h-4 w-4" />
-                Download Song
-              </Button>
-            </a>
-            <Button variant="outline" onClick={handleReset} className="w-full">
-              Localize Another Song
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  useEffect(() => {
+    if (error) {
+        toast({
+            variant: "destructive",
+            title: "Oh no! Something went wrong.",
+            description: error,
+        });
+        setError(null);
+    }
+  }, [error, toast]);
 
-  if (isProcessing) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Your masterpiece is in the making...</CardTitle>
-          <CardDescription>Our AI is working its magic. This may take a few moments.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div>
-            <Progress value={progress} className="w-full" />
-            <p className="text-sm text-muted-foreground mt-2 text-center">{currentStepText || 'Starting process...'}</p>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-            {processingSteps.map((step, index) => {
-              const stepBoundary = (processingSteps.slice(0, index + 1).reduce((acc, s) => acc + s.duration, 0) / totalDuration) * 100;
-              const isDone = progress >= stepBoundary;
-              const isActive = progress < stepBoundary && progress >= ( (processingSteps.slice(0, index).reduce((acc, s) => acc + s.duration, 0)) / totalDuration) * 100;
 
-              return (
-                <div key={step.id} className="flex flex-col items-center gap-2">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${isDone ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-                    {isDone ? <CheckCircle className="h-5 w-5" /> : (isActive ? <Hourglass className="h-5 w-5 animate-spin"/> : <step.icon className="h-5 w-5" />) }
-                  </div>
-                  <p className={`text-xs ${isDone || isActive ? 'font-semibold' : 'text-muted-foreground'}`}>{step.text}</p>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-  
   if (!apiKey) {
     return (
       <Card className="w-full">
@@ -201,9 +181,104 @@ export function LocalizationForm() {
     );
   }
 
+  if (stage === 'complete' && finalResult?.audioUrl) {
+    return (
+      <Card className="w-full">
+        <CardHeader className="items-center text-center">
+          <PartyPopper className="w-12 h-12 text-primary" />
+          <CardTitle className="text-2xl">Localization Complete!</CardTitle>
+          <CardDescription>Your song is ready in the new language.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center gap-4">
+          <audio controls src={finalResult.audioUrl} className="w-full">
+            Your browser does not support the audio element.
+          </audio>
+          <div className="flex flex-col sm:flex-row gap-4 w-full">
+            <a href={finalResult.audioUrl} download={`localized_${translationResult?.originalFileName || 'song.mp3'}`} className="w-full">
+              <Button className="w-full">
+                <Download className="mr-2 h-4 w-4" />
+                Download Song
+              </Button>
+            </a>
+            <Button variant="outline" onClick={handleReset} className="w-full">
+              Localize Another Song
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (stage === 'processing' || stage === 'finalizing') {
+      const steps = stage === 'processing' ? translationSteps : synthesisSteps;
+      return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Your masterpiece is in the making...</CardTitle>
+          <CardDescription>Our AI is working its magic. This may take a few moments.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div>
+            <Progress value={progress} className="w-full" />
+            <p className="text-sm text-muted-foreground mt-2 text-center">{currentStepText || 'Starting process...'}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-4 text-center">
+            {steps.map((step, index) => {
+              const stepBoundary = (steps.slice(0, index + 1).reduce((acc, s) => acc + s.duration, 0) / steps.reduce((acc, s) => acc + s.duration, 0)) * 100;
+              const isDone = progress >= stepBoundary;
+              const isActive = progress < stepBoundary && progress >= ( (steps.slice(0, index).reduce((acc, s) => acc + s.duration, 0)) / steps.reduce((acc, s) => acc + s.duration, 0)) * 100;
+              const Icon = allSteps.find(s => s.id === step.id)?.icon || Hourglass;
+
+              return (
+                <div key={step.id} className="flex flex-col items-center gap-2">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${isDone ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
+                    {isDone ? <CheckCircle className="h-5 w-5" /> : (isActive ? <Hourglass className="h-5 w-5 animate-spin"/> : <Icon className="h-5 w-5" />) }
+                  </div>
+                  <p className={`text-xs ${isDone || isActive ? 'font-semibold' : 'text-muted-foreground'}`}>{step.text}</p>
+                </div>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (stage === 'preview' && translationResult) {
+      return (
+      <Card className="w-full">
+        <CardHeader>
+          <CardTitle>3. Review Translated Lyrics</CardTitle>
+          <CardDescription>Review the translated lyrics below. You can make edits before generating the final song.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <div className="space-y-1">
+                <Label htmlFor="translated-lyrics">Translated Lyrics ({translationResult.targetLanguage})</Label>
+                <Textarea
+                    id="translated-lyrics"
+                    value={editedLyrics}
+                    onChange={(e) => setEditedLyrics(e.target.value)}
+                    rows={12}
+                    className="text-base"
+                />
+            </div>
+        </CardContent>
+        <CardFooter className="flex-col sm:flex-row justify-between gap-4">
+          <Button variant="outline" onClick={handleReset}>
+            <X className="mr-2 h-4 w-4" />
+            Start Over
+          </Button>
+          <Button onClick={handleSynthesize} className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
+            <Sparkles className="mr-2 h-4 w-4" />
+            Synthesize and Finish
+          </Button>
+        </CardFooter>
+      </Card>
+      )
+  }
+
   return (
-    <form action={formAction} ref={formRef}>
-      <input type="hidden" name="apiKey" value={apiKey || ''} />
+    <form onSubmit={handleFormSubmit} ref={formRef}>
       <Card className="w-full">
         <CardHeader>
           <CardTitle>1. Upload Your Song</CardTitle>
@@ -233,7 +308,7 @@ export function LocalizationForm() {
                   <p className="text-xs text-muted-foreground">MP3 or WAV files</p>
                 </div>
               </label>
-              <input id="file-upload" name="file" type="file" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={handleFileChange} accept="audio/mpeg, audio/wav" required />
+              <input id="file-upload" name="file" type="file" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={(e) => e.target.files && setFile(e.target.files[0])} accept="audio/mpeg, audio/wav" required />
             </div>
           )}
         </CardContent>
@@ -284,8 +359,8 @@ export function LocalizationForm() {
                       <RadioGroupItem value={style.toLowerCase()} id={style.toLowerCase()} className="sr-only" />
                       <Label
                         htmlFor={style.toLowerCase()}
-                        className={`flex flex-col items-center justify-center rounded-md border-2 p-4 hover:bg-accent hover:text-accent-foreground ${
-                          aiSinger === style.toLowerCase() ? "border-accent" : "border-muted"
+                        className={`flex flex-col items-center justify-center rounded-md border-2 p-4 cursor-pointer hover:bg-accent hover:text-accent-foreground ${
+                          aiSinger === style.toLowerCase() ? "border-accent bg-accent/20" : "border-muted"
                         } [&:has([data-state=checked])]:border-accent`}
                       >
                         <span>{style}</span>
@@ -297,12 +372,10 @@ export function LocalizationForm() {
             </CardContent>
 
             <CardFooter className="flex flex-col gap-4">
-                {!formState.success && formState.message && (
-                  <div className="flex items-center text-sm text-destructive font-medium">
-                    <AlertTriangle className="h-4 w-4 mr-2" /> {formState.message}
-                  </div>
-                )}
-                <SubmitButton />
+                <Button type="submit" disabled={isProcessing} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
+                    {isProcessing ? <Hourglass className="mr-2 h-4 w-4 animate-spin" /> : <Languages className="mr-2 h-4 w-4" />}
+                    Translate Lyrics
+                </Button>
             </CardFooter>
           </>
         )}
