@@ -113,7 +113,7 @@ export default function Home() {
                             </div>
                         </div>
                         <div className="mt-4 flex gap-3">
-                            <Link href="/app" className="flex-1 text-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                            <Link href="/app" className="flex-1 text-center rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
                                 Upload
                             </Link>
                             <Link href="/app" className="flex-1 text-center rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-accent hover:text-accent-foreground">
