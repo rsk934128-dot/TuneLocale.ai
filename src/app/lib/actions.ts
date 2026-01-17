@@ -5,6 +5,7 @@ import { separateStems } from '@/ai/flows/stem-separation';
 import { transcribeLyrics } from '@/ai/flows/lyrics-transcription';
 import { translateLyrics } from '@/ai/flows/lyrics-translation';
 import { aiSingingVoiceSynthesis } from '@/ai/flows/ai-singing-voice-synthesis';
+import { Firestore, doc, getDoc, updateDoc, increment, collection, addDoc, serverTimestamp, query, where, limit, getDocs } from 'firebase/firestore';
 
 const translationFormSchema = z.object({
   sourceLanguage: z.string(),
@@ -83,14 +84,34 @@ export async function generateSynthesizedSong(
     editedLyrics: string,
     instrumentalDataUri: string,
     aiSinger: string,
+    userId: string,
+    db: Firestore
 ): Promise<SynthesisState> {
 
     try {
+        const minutes = 2; // Example: Song is 2 minutes long
+        const userRef = doc(db, "users", userId);
+        const userDoc = await getDoc(userRef);
+
+        if (!userDoc.exists() || (userDoc.data().credits || 0) < minutes) {
+            return { success: false, message: "Not enough credits to process this song." };
+        }
+
         // 4. AI Singing Voice Synthesis
         const { localizedVocalDataUri } = await aiSingingVoiceSynthesis({
           musicDataUri: instrumentalDataUri,
           translatedLyrics: editedLyrics,
           aiSingerStyle: aiSinger,
+        });
+
+        // 5. Deduct credits and add usage record
+        await updateDoc(userRef, {
+            credits: increment(-minutes)
+        });
+        await addDoc(collection(db, "usage"), {
+            userId,
+            minutesUsed: minutes,
+            createdAt: serverTimestamp()
         });
         
         // In a real app, a final mixing step would occur.
@@ -104,4 +125,45 @@ export async function generateSynthesizedSong(
         console.error('Error during song synthesis:', error);
         return { success: false, message: 'An unexpected error occurred during synthesis. Please try again.' };
     }
+}
+
+
+export async function createNewUser(db: Firestore, uid: string, email: string, referralCode?: string | null) {
+  const newUserRef = doc(db, 'users', uid);
+
+  function generateReferralCode() {
+    return Math.random().toString(36).substring(2, 8).toUpperCase();
+  }
+
+  const newReferralCode = generateReferralCode();
+  let credits = 10; // Default credits
+  let referredBy = null;
+
+  if (referralCode) {
+    const usersRef = collection(db, 'users');
+    const q = query(usersRef, where('referralCode', '==', referralCode), limit(1));
+    const inviterSnapshot = await getDocs(q);
+
+    if (!inviterSnapshot.empty) {
+      const inviterDoc = inviterSnapshot.docs[0];
+      referredBy = inviterDoc.id;
+      const inviterRef = doc(db, 'users', referredBy);
+      
+      // Add credits to inviter
+      updateDoc(inviterRef, {
+        credits: increment(10)
+      });
+      
+      credits += 10; // Add bonus credits to new user
+    }
+  }
+
+  await setDoc(newUserRef, {
+    email,
+    plan: 'free',
+    credits,
+    referralCode: newReferralCode,
+    referredBy,
+    createdAt: serverTimestamp(),
+  });
 }

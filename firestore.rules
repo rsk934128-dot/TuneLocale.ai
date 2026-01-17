@@ -1,111 +1,12 @@
-/**
- * Core Philosophy: This ruleset enforces a strict user-ownership model.
- * A user can only access their own data. All business logic that modifies
- * critical data (like a user's credits, plan, or usage history) is expected
- * to be handled by a trusted server environment using the Firebase Admin SDK,
- * which bypasses these client-facing rules. Client-side permissions are
- * therefore primarily read-only for their own data.
- *
- * Data Structure: The database is organized into two main top-level collections:
- * - /users/{userId}: Stores the profile and state for each user.
- * - /usage/{usageId}: Stores immutable records of credit consumption.
- *
- * Key Security Decisions:
- * - User Enumeration Disabled: Listing the entire /users collection is denied
- *   to protect user privacy.
- * - Server-Authoritative Writes: Clients are blocked from creating their own
- *   usage records or modifying sensitive fields on their user document (like
- *   `credits` or `plan`). These operations must be performed by the backend.
- * - Query-Based Security: Listing usage records is secured by forcing the
- *   client to query on their own `userId`, ensuring they cannot see records
- *   belonging to other users.
- * - Self-Creation: A user is permitted to create their own user document, but
- *   with strict validation to ensure the initial state is safe and valid.
- *
- * Denormalization for Authorization: The `/usage/{usageId}` documents contain
- * a `userId` field. This denormalization is critical for writing a secure and
- * performant `list` rule that allows users to query their own history without
- * needing any extra document reads (`get` calls).
- *
- * Structural Segregation: This principle is not heavily applied, as the data
- * model naturally separates user-private data (`/users`) from user-private
- * logs (`/usage`). There are no public/private collections for the same entity.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions for reusable logic
-    //------------------------------------------------
-
-    /**
-     * Checks if the user is authenticated.
-     */
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    /**
-     * Checks if the currently authenticated user's UID matches the
-     * document ID from the path. This is used for documents where the ID
-     * is the user's UID (e.g., /users/{userId}).
-     */
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    /**
-     * Checks if the currently authenticated user's UID matches the 'userId'
-     * field within a document. Used for securing access to owned resources
-     * like usage records.
-     */
-    function isDocumentOwner() {
-      return isSignedIn() && resource.data.userId == request.auth.uid;
-    }
-
-    /**
-     * Ensures that a list query is securely filtered to only return documents
-     * belonging to the currently authenticated user.
-     * This is CRITICAL for securing list operations on shared collections.
-     */
-    function isQueryingOwnData(fieldName) {
-      return isSignedIn() && request.query.filters.size() > 0 && request.query.filters[0].field == fieldName && request.query.filters[0].value == request.auth.uid;
-    }
-
-    // Collection Rules
-    //------------------------------------------------
-
-    /**
-     * @description Controls access to user profile documents.
-     * @path /users/{userId}
-     * @allow (get) An authenticated user reads their own profile.
-     * @deny (list) Any user, authenticated or not, tries to list all users.
-     * @deny (update) A user tries to change their `credits` or `plan` directly.
-     * @principle Restricts access to a user's own data tree and makes the server authoritative for critical data changes.
-     */
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.email == request.auth.token.email && request.resource.data.plan == 'free' && request.resource.data.credits <= 20;
-      allow update: if false; // All critical updates (credits, plan) must be handled by the server.
-      allow delete: if false; // Account deletion must be handled by the server.
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
-
-    /**
-     * @description Controls access to usage history records.
-     * @path /usage/{usageId}
-     * @allow (list) An authenticated user queries for their own usage records.
-     * @allow (get) An authenticated user reads a single usage record they own.
-     * @deny (create) A user attempts to create their own usage record.
-     * @deny (update) A user attempts to modify an existing usage record.
-     * @principle Enforces a "server-created, owner-read" pattern for immutable log data.
-     */
     match /usage/{usageId} {
-      allow get: if isDocumentOwner();
-      allow list: if isQueryingOwnData('userId');
-      allow create: if false; // Usage records are created exclusively by the server.
-      allow update: if false; // Usage records are immutable.
-      allow delete: if false; // Usage records are immutable.
+      allow read, create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow list: if request.auth != null && request.query.filters[0].value == request.auth.uid;
     }
   }
 }

@@ -14,17 +14,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { UploadCloud, FileMusic, X, Mic, Bot, Languages, Sparkles, Download, PartyPopper, AlertTriangle, CheckCircle, Hourglass, KeyRound, Edit } from "lucide-react";
 import { useApiKey } from "@/context/ApiKeyContext";
+import { useFirebase } from "@/firebase";
 
 type Stage = 'form' | 'processing' | 'preview' | 'finalizing' | 'complete';
 type Step = { id: string; text: string; duration: number; icon: ElementType };
 
 const synthesisSteps: Step[] = [
     { id: 'synthesis', text: 'AI Singing Voice Synthesis', duration: 3500, icon: Sparkles },
+    { id: 'credits', text: 'Updating Credits', duration: 500, icon: CheckCircle },
 ];
 
 export function LocalizationForm() {
   const { toast } = useToast();
   const { apiKey, openModal } = useApiKey();
+  const { user, firestore } = useFirebase();
 
   const [stage, setStage] = useState<Stage>('form');
   const [file, setFile] = useState<File | null>(null);
@@ -128,7 +131,10 @@ export function LocalizationForm() {
   };
 
   const handleSynthesize = async () => {
-    if (!translationResult) return;
+    if (!translationResult || !user || !firestore) {
+        setError("User not authenticated or database not available.");
+        return;
+    }
 
     setStage('finalizing');
     setError(null);
@@ -138,7 +144,9 @@ export function LocalizationForm() {
     const result = await generateSynthesizedSong(
       editedLyrics,
       translationResult.instrumentalDataUri!,
-      translationResult.aiSinger!
+      translationResult.aiSinger!,
+      user.uid,
+      firestore
     );
 
     cleanupProgress();
@@ -394,9 +402,9 @@ export function LocalizationForm() {
             </CardContent>
 
             <CardFooter className="flex flex-col gap-4">
-                <Button type="submit" disabled={isProcessing} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
+                <Button type="submit" disabled={isProcessing || !user} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
                     {isProcessing ? <Hourglass className="mr-2 h-4 w-4 animate-spin" /> : <Languages className="mr-2 h-4 w-4" />}
-                    Translate Lyrics
+                    { user ? 'Translate Lyrics' : 'Login to Translate' }
                 </Button>
             </CardFooter>
           </>

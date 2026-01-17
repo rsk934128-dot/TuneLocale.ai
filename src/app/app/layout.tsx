@@ -1,4 +1,4 @@
-import { Header } from '@/components/app/Header';
+import { AppHeader } from '@/components/app/AppHeader';
 
 export default function AppLayout({
   children,
@@ -7,7 +7,7 @@ export default function AppLayout({
 }>) {
   return (
     <div className="relative flex min-h-screen flex-col">
-      <Header />
+      <AppHeader />
       <main className="flex-1">
         {children}
       </main>
