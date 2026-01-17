@@ -7,12 +7,16 @@ Build the core MVP flow for TuneLocale.ai:
 
 ![Core MVP Flow](https://placehold.co/800x150/f5b84d/1f1d1a/png?text=Upload+%E2%86%92+Job+Queue+%E2%86%92+Process+%E2%86%92+Status+%E2%86%92+Download)
 
-This week focuses on **Core UI + Upload Flow + Job Queue basics**.
-
 ---
 
 ## ✨ Product Vision
 TuneLocale.ai is not just a music translation tool—it’s a global music localization platform. It enables creators to re-sing and localize songs across languages while preserving melody, rhythm, and emotion—turning every song into a worldwide hit.
+
+---
+
+## 🎬 Watch the Demo
+
+[**See TuneLocale.ai in action (1-min demo)**](https://www.youtube.com/watch?v=lcTcEalQ4Yg)
 
 ---
 
