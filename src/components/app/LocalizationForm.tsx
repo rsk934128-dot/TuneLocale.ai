@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileMusic, X, Mic, Bot, Languages, Sparkles, Download, PartyPopper, AlertTriangle, CheckCircle, Hourglass } from "lucide-react";
+import { UploadCloud, FileMusic, X, Mic, Bot, Languages, Sparkles, Download, PartyPopper, AlertTriangle, CheckCircle, Hourglass, KeyRound } from "lucide-react";
+import { useApiKey } from "@/context/ApiKeyContext";
 
 const initialState = {
   success: false,
@@ -55,6 +56,7 @@ export function LocalizationForm() {
   const [currentStepText, setCurrentStepText] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const { pending } = useFormStatus();
+  const { apiKey, openModal } = useApiKey();
 
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -179,9 +181,29 @@ export function LocalizationForm() {
       </Card>
     );
   }
+  
+  if (!apiKey) {
+    return (
+      <Card className="w-full">
+        <CardHeader className="items-center text-center">
+          <KeyRound className="mx-auto h-12 w-12 text-muted-foreground" />
+          <CardTitle>Connect to Generative AI</CardTitle>
+          <CardDescription>
+            Please provide your Gemini API key to start localizing songs.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button onClick={openModal} className="w-full">
+            <KeyRound className="mr-2 h-4 w-4" /> Connect AI
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <form action={formAction} ref={formRef}>
+      <input type="hidden" name="apiKey" value={apiKey || ''} />
       <Card className="w-full">
         <CardHeader>
           <CardTitle>1. Upload Your Song</CardTitle>
