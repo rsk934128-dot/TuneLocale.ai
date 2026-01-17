@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, ElementType } from "react";
 import { generateTranslation, generateSynthesizedSong, TranslationState, SynthesisState } from "@/app/lib/actions";
 import { languages, targetLanguages } from "@/app/lib/languages";
 
@@ -16,17 +16,11 @@ import { UploadCloud, FileMusic, X, Mic, Bot, Languages, Sparkles, Download, Par
 import { useApiKey } from "@/context/ApiKeyContext";
 
 type Stage = 'form' | 'processing' | 'preview' | 'finalizing' | 'complete';
+type Step = { id: string; text: string; duration: number; icon: ElementType };
 
-const translationSteps = [
-  { id: 'separation', text: 'Stem Separation', duration: 2500, icon: Bot },
-  { id: 'transcription', text: 'Lyrics Transcription', duration: 2500, icon: Mic },
-  { id: 'translation', text: 'Lyrics Translation', duration: 1500, icon: Languages },
-];
-const synthesisSteps = [
+const synthesisSteps: Step[] = [
     { id: 'synthesis', text: 'AI Singing Voice Synthesis', duration: 3500, icon: Sparkles },
 ];
-const allSteps = [...translationSteps, ...synthesisSteps];
-
 
 export function LocalizationForm() {
   const { toast } = useToast();
@@ -47,10 +41,11 @@ export function LocalizationForm() {
   const [finalResult, setFinalResult] = useState<SynthesisState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
+  const [currentJobSteps, setCurrentJobSteps] = useState<Step[]>([]);
 
   const formRef = useRef<HTMLFormElement>(null);
 
-  const runProgress = (steps: {id: string; text: string; duration: number}[]) => {
+  const runProgress = (steps: Step[]) => {
       setIsProcessing(true);
       const subTotalDuration = steps.reduce((acc, step) => acc + step.duration, 0);
       let progressInterval: NodeJS.Timeout;
@@ -92,7 +87,28 @@ export function LocalizationForm() {
     setJobId(Math.random().toString(36).substring(2, 9));
     setStage('processing');
     setError(null);
-    const cleanupProgress = runProgress(translationSteps);
+
+    // Simulate chunking based on file size for UI feedback
+    const totalTranscriptionDuration = 2500; //ms
+    const bytesPerChunk = 3 * 1024 * 1024; // 3MB per chunk
+    const numChunks = Math.max(1, Math.ceil(file.size / bytesPerChunk));
+    const transcriptionDurationPerChunk = totalTranscriptionDuration / numChunks;
+
+    const transcriptionChunkSteps: Step[] = Array.from({ length: numChunks }, (_, i) => ({
+        id: `transcription-chunk-${i + 1}`,
+        text: `Transcribing chunk ${i + 1} of ${numChunks}`,
+        duration: transcriptionDurationPerChunk,
+        icon: Mic,
+    }));
+
+    const dynamicSteps: Step[] = [
+        { id: 'separation', text: 'Stem Separation', duration: 2500, icon: Bot },
+        ...transcriptionChunkSteps,
+        { id: 'translation', text: 'Lyrics Translation', duration: 1500, icon: Languages },
+    ];
+    
+    setCurrentJobSteps(dynamicSteps);
+    const cleanupProgress = runProgress(dynamicSteps);
 
     const formData = new FormData(event.currentTarget);
     const result = await generateTranslation(formData);
@@ -116,6 +132,7 @@ export function LocalizationForm() {
 
     setStage('finalizing');
     setError(null);
+    setCurrentJobSteps(synthesisSteps);
     const cleanupProgress = runProgress(synthesisSteps);
 
     const result = await generateSynthesizedSong(
@@ -212,7 +229,7 @@ export function LocalizationForm() {
   }
 
   if (stage === 'processing' || stage === 'finalizing') {
-      const steps = stage === 'processing' ? translationSteps : synthesisSteps;
+      const steps = currentJobSteps;
       return (
       <Card>
         <CardHeader>
@@ -224,17 +241,20 @@ export function LocalizationForm() {
             <Progress value={progress} className="w-full" />
             <p className="text-sm text-muted-foreground mt-2 text-center">{currentStepText || 'Starting process...'}</p>
           </div>
-          <div className="grid grid-cols-3 gap-4 text-center">
+          <div className="flex flex-wrap justify-center gap-4 text-center">
             {steps.map((step, index) => {
-              const stepBoundary = (steps.slice(0, index + 1).reduce((acc, s) => acc + s.duration, 0) / steps.reduce((acc, s) => acc + s.duration, 0)) * 100;
+              const totalDuration = steps.reduce((acc, s) => acc + s.duration, 0);
+              const stepBoundary = (steps.slice(0, index + 1).reduce((acc, s) => acc + s.duration, 0) / totalDuration) * 100;
+              const prevBoundary = index === 0 ? 0 : (steps.slice(0, index).reduce((acc, s) => acc + s.duration, 0) / totalDuration) * 100;
+              
               const isDone = progress >= stepBoundary;
-              const isActive = progress < stepBoundary && progress >= ( (steps.slice(0, index).reduce((acc, s) => acc + s.duration, 0)) / steps.reduce((acc, s) => acc + s.duration, 0)) * 100;
-              const Icon = allSteps.find(s => s.id === step.id)?.icon || Hourglass;
+              const isActive = progress < stepBoundary && progress >= prevBoundary;
+              const Icon = step.icon || Hourglass;
 
               return (
-                <div key={step.id} className="flex flex-col items-center gap-2">
+                <div key={step.id} className="flex flex-col items-center gap-2 w-24">
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center ${isDone ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'}`}>
-                    {isDone ? <CheckCircle className="h-5 w-5" /> : (isActive ? <Hourglass className="h-5 w-f animate-spin"/> : <Icon className="h-5 w-5" />) }
+                    {isDone ? <CheckCircle className="h-5 w-5" /> : (isActive ? <Hourglass className="h-5 w-5 animate-spin"/> : <Icon className="h-5 w-5" />) }
                   </div>
                   <p className={`text-xs ${isDone || isActive ? 'font-semibold' : 'text-muted-foreground'}`}>{step.text}</p>
                 </div>
