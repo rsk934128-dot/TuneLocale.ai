@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, ElementType } from "react";
-import { generateTranslation, generateSynthesizedSong, TranslationState, SynthesisState } from "@/app/lib/actions";
+import { generateTranslation, TranslationState } from "@/app/lib/actions";
+import { generateSynthesizedSong, SynthesisState } from "@/app/lib/client-actions";
 import { languages, targetLanguages } from "@/app/lib/languages";
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";

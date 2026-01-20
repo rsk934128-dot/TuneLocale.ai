@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useUser, useFirebase } from "@/firebase";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
-import { upgradePlan } from "@/app/lib/actions";
+import { upgradePlan } from "@/app/lib/client-actions";
 
 const plans = [
   {
