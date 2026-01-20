@@ -2,6 +2,8 @@
 
 **Turn any song into a global hit—translate, re-sing, and localize in minutes.**
 
+<img src="https://picsum.photos/seed/tunelocale-banner/1200/400" alt="TuneLocale.ai Banner" data-ai-hint="music studio audio" />
+
 ---
 
 ## ✨ Product Vision
@@ -13,6 +15,25 @@ TuneLocale.ai is not just a music translation tool—it’s a global music local
 ## 🎬 Watch the Demo
 
 [**See TuneLocale.ai in action (1-min demo)**](https://www.youtube.com/watch?v=lcTcEalQ4Yg)
+
+---
+
+## 📸 Screenshots
+
+Here's a glimpse of the TuneLocale.ai interface:
+
+### Localization Workflow
+<img src="https://picsum.photos/seed/form-ui/1000/750" alt="TuneLocale.ai Localization Form" data-ai-hint="web application form" />
+*1. Upload your song, choose the languages, and start the AI process.*
+
+<br/>
+
+<img src="https://picsum.photos/seed/editor-ui/1000/700" alt="TuneLocale.ai Lyrics Editor" data-ai-hint="text editor code" />
+*2. Review and edit the AI-generated lyrics to perfection before finalizing.*
+
+### User Dashboard
+<img src="https://picsum.photos/seed/dashboard-ui/1000/750" alt="TuneLocale.ai User Dashboard" data-ai-hint="dashboard analytics" />
+*3. Manage your account, track credit usage, and find your referral link.*
 
 ---
 
